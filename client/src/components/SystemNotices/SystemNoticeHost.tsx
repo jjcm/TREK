@@ -1,7 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSystemNoticeStore } from '../../store/systemNoticeStore.js';
-import { ModalRenderer } from './SystemNoticeModal.js';
 import { BannerRenderer, ToastRenderer } from './SystemNoticeBanner.js';
+
+// The modal renderer pulls in the markdown pipeline and the dynamic icon
+// catalog; lazy-loading it keeps both out of the entry bundle. It only mounts
+// when a modal notice actually exists, so the deferred chunk costs nothing on
+// a normal boot.
+const ModalRenderer = lazy(() =>
+  import('./SystemNoticeModal.js').then(m => ({ default: m.ModalRenderer })),
+);
 
 // Mobile breakpoint matches the modal sheet's (max-width: 639px).
 function useIsMobile() {
@@ -43,7 +50,11 @@ export function SystemNoticeHost() {
   return (
     <>
       <BannerRenderer notices={banners} />
-      <ModalRenderer  notices={modals}  />
+      {modals.length > 0 && (
+        <Suspense fallback={null}>
+          <ModalRenderer notices={modals} />
+        </Suspense>
+      )}
       <ToastRenderer  notices={toasts}  />
     </>
   );

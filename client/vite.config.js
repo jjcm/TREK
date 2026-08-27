@@ -10,6 +10,9 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,ttf}'],
+        // The ~1500 per-icon chunks (dynamic icon-by-name lookups) are fetched
+        // on demand; precaching them would balloon SW installs.
+        globIgnores: ['**/licons/**'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [
           /^\/api/,
@@ -118,6 +121,18 @@ export default defineConfig({
   build: {
     sourcemap: false,
     modulePreload: { polyfill: true },
+    rollupOptions: {
+      output: {
+        // Per-icon dynamic chunks get their own directory so the service
+        // worker precache can exclude them (see globIgnores above).
+        chunkFileNames(chunkInfo) {
+          if (chunkInfo.facadeModuleId?.includes('lucide-react/dist/esm/icons/')) {
+            return 'assets/licons/[name]-[hash].js';
+          }
+          return 'assets/[name]-[hash].js';
+        },
+      },
+    },
   },
   server: {
     port: 5173,
