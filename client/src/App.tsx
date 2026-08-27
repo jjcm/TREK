@@ -1,30 +1,34 @@
-import React, { useEffect, ReactNode } from 'react'
+import React, { useEffect, ReactNode, Suspense, lazy } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { useSettingsStore } from './store/settingsStore'
 import { applyAppearance } from './theme/applyAppearance'
 import { useAddonStore } from './store/addonStore'
 import { usePluginStore } from './store/pluginStore'
-import PluginPage from './pages/PluginPage'
+// LoginPage stays statically imported: it is the default route for signed-out
+// visitors, so it must ship with the entry bundle rather than as a lazy chunk.
 import LoginPage from './pages/LoginPage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import ResetPasswordPage from './pages/ResetPasswordPage'
-import DashboardPage from './pages/DashboardPage'
-import TripPlannerPage from './pages/TripPlannerPage'
-import FilesPage from './pages/FilesPage'
-import AdminPage from './pages/AdminPage'
-import SettingsPage from './pages/SettingsPage'
-import VacayPage from './pages/VacayPage'
-import HelpPage from './pages/HelpPage'
-import AtlasPage from './pages/AtlasPage'
-import JourneyPage from './pages/JourneyPage'
-import JourneyDetailPage from './pages/JourneyDetailPage'
-import CollectionsPage from './pages/CollectionsPage'
-import JourneyPublicPage from './pages/JourneyPublicPage'
-import SharedTripPage from './pages/SharedTripPage'
-import JoinTripPage from './pages/JoinTripPage'
-import InAppNotificationsPage from './pages/InAppNotificationsPage.tsx'
-import OAuthAuthorizePage from './pages/OAuthAuthorizePage'
+// Every other page is code-split so a visitor's first load does not download
+// the whole app (maps, PDF export, media viewers) before anything paints.
+const PluginPage = lazy(() => import('./pages/PluginPage'))
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const TripPlannerPage = lazy(() => import('./pages/TripPlannerPage'))
+const FilesPage = lazy(() => import('./pages/FilesPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const VacayPage = lazy(() => import('./pages/VacayPage'))
+const HelpPage = lazy(() => import('./pages/HelpPage'))
+const AtlasPage = lazy(() => import('./pages/AtlasPage'))
+const JourneyPage = lazy(() => import('./pages/JourneyPage'))
+const JourneyDetailPage = lazy(() => import('./pages/JourneyDetailPage'))
+const CollectionsPage = lazy(() => import('./pages/CollectionsPage'))
+const JourneyPublicPage = lazy(() => import('./pages/JourneyPublicPage'))
+const SharedTripPage = lazy(() => import('./pages/SharedTripPage'))
+const JoinTripPage = lazy(() => import('./pages/JoinTripPage'))
+const InAppNotificationsPage = lazy(() => import('./pages/InAppNotificationsPage.tsx'))
+const OAuthAuthorizePage = lazy(() => import('./pages/OAuthAuthorizePage'))
 import { ToastContainer } from './components/shared/Toast'
 import SaveToCollectionModal from './components/Collections/SaveToCollectionModal'
 import BackgroundTasksWidget from './components/BackgroundTasks/BackgroundTasksWidget'
@@ -212,6 +216,13 @@ export default function App() {
       {!isAuthPage && <BackgroundTasksWidget />}
       {!isAuthPage && <SaveToCollectionModal />}
       <OfflineBanner />
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-50">
+            <div className="w-10 h-10 border-4 border-slate-200 border-t-slate-900 rounded-full animate-spin"></div>
+          </div>
+        }
+      >
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/login" element={<LoginPage />} />
@@ -354,6 +365,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </TranslationProvider>
   )
 }
