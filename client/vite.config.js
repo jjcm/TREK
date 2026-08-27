@@ -143,7 +143,10 @@ export default defineConfig({
   ],
   build: {
     sourcemap: false,
-    modulePreload: { polyfill: true },
+    // No modulepreload hints: the entry script's own dependency graph fetches
+    // the same chunks moments later, while the hints held ~200KB of JS at High
+    // priority ahead of the LCP image's Medium-priority fetch.
+    modulePreload: false,
     rollupOptions: {
       output: {
         // Per-icon dynamic chunks get their own directory so the service
