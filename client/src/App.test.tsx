@@ -178,7 +178,8 @@ describe('Public routes', () => {
   it('FE-COMP-APP-013: /shared/:token is accessible without authentication', async () => {
     seedAuth({ isAuthenticated: false })
     renderApp('/shared/sometoken')
-    expect(screen.getByText('SharedTrip')).toBeInTheDocument()
+    // The shared-trip page is a lazy route chunk now, so it renders async.
+    await waitFor(() => expect(screen.getByText('SharedTrip')).toBeInTheDocument())
   })
 
   it('FE-COMP-APP-014: unknown routes redirect to / which then redirects to /login', async () => {
