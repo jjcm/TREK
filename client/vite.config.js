@@ -4,6 +4,29 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      // Move stylesheet links out of <head> to the end of <body>. The boot
+      // shell (#boot-shell, inline-styled markup above these links) can then
+      // paint as soon as the document arrives instead of waiting for the app
+      // stylesheet and the font CSS to download. Content above a body-level
+      // stylesheet link is allowed to render; React mounts into #root, which
+      // sits above the links, and the CSS is long since loaded by the time the
+      // entry module executes (it is a fraction of the entry script's size).
+      name: 'trek:deferred-stylesheets',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const links = [];
+          html = html.replace(/[ \t]*<link[^>]*rel="stylesheet"[^>]*>\n?/g, (m) => {
+            links.push(m.trim());
+            return '';
+          });
+          if (!links.length) return html;
+          return html.replace('</body>', `  ${links.join('\n  ')}\n  </body>`);
+        },
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
