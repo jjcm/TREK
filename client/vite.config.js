@@ -1,15 +1,77 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      // Inline the pre-paint theme script. As an external classic script it is
+      // the last render-blocking subresource before the boot shell can paint;
+      // inlined, first paint needs only the document itself. The production
+      // CSP stays strict: the server hashes inline scripts found in
+      // index.html and allows them via sha256 sources (script-src stays
+      // 'self' + hashes, no 'unsafe-inline').
+      name: 'trek:inline-theme-boot',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const src = readFileSync(new URL('./public/theme-boot.js', import.meta.url), 'utf8');
+          return html.replace('<script src="/theme-boot.js"></script>', `<script>${src}</script>`);
+        },
+      },
+    },
+    {
+      // Inline the boot shell's logos as data URIs so the largest contentful
+      // paint needs no network fetch at all — the image ships inside the
+      // document and paints the moment layout runs.
+      name: 'trek:inline-boot-logos',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          for (const name of ['logo-dark', 'logo-light']) {
+            const svg = readFileSync(new URL(`./public/${name}.svg`, import.meta.url));
+            const uri = `data:image/svg+xml;base64,${svg.toString('base64')}`;
+            html = html.replace(`src="/${name}.svg"`, `src="${uri}"`);
+          }
+          return html;
+        },
+      },
+    },
+    {
+      // Move stylesheet links out of <head> to the end of <body>. The boot
+      // shell (#boot-shell, inline-styled markup above these links) can then
+      // paint as soon as the document arrives instead of waiting for the app
+      // stylesheet and the font CSS to download. Content above a body-level
+      // stylesheet link is allowed to render; React mounts into #root, which
+      // sits above the links, and the CSS is long since loaded by the time the
+      // entry module executes (it is a fraction of the entry script's size).
+      name: 'trek:deferred-stylesheets',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const links = [];
+          html = html.replace(/[ \t]*<link[^>]*rel="stylesheet"[^>]*>\n?/g, (m) => {
+            links.push(m.trim());
+            return '';
+          });
+          if (!links.length) return html;
+          return html.replace('</body>', `  ${links.join('\n  ')}\n  </body>`);
+        },
+      },
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,ttf}'],
+        // The ~1500 per-icon chunks (dynamic icon-by-name lookups) are fetched
+        // on demand; precaching them would balloon SW installs.
+        globIgnores: ['**/licons/**'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [
           /^\/api/,
@@ -117,7 +179,22 @@ export default defineConfig({
   ],
   build: {
     sourcemap: false,
-    modulePreload: { polyfill: true },
+    // No modulepreload hints: the entry script's own dependency graph fetches
+    // the same chunks moments later, while the hints held ~200KB of JS at High
+    // priority ahead of the LCP image's Medium-priority fetch.
+    modulePreload: false,
+    rollupOptions: {
+      output: {
+        // Per-icon dynamic chunks get their own directory so the service
+        // worker precache can exclude them (see globIgnores above).
+        chunkFileNames(chunkInfo) {
+          if (chunkInfo.facadeModuleId?.includes('lucide-react/dist/esm/icons/')) {
+            return 'assets/licons/[name]-[hash].js';
+          }
+          return 'assets/[name]-[hash].js';
+        },
+      },
+    },
   },
   server: {
     port: 5173,

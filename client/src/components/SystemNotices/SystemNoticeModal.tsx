@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Info, AlertTriangle, AlertOctagon, X, ChevronLeft, ChevronRight, Coffee } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import CatalogIcon, { hasCatalogIcon } from '../shared/pluginIconCatalog.js';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
 import { useSystemNoticeStore } from '../../store/systemNoticeStore.js';
@@ -29,6 +29,12 @@ const SEVERITY_ICONS: Record<string, React.ElementType> = {
   warn: AlertTriangle,
   critical: AlertOctagon,
 };
+
+// Check-mark fallback for highlight pills — also shown while a named icon's
+// chunk is still loading.
+function CheckGlyph() {
+  return <span className="text-indigo-500 shrink-0">✓</span>;
+}
 
 const SEVERITY_ACCENT: Record<string, string> = {
   info:     'text-blue-500  dark:text-blue-400  bg-blue-50  dark:bg-blue-950',
@@ -95,8 +101,12 @@ function NoticeContent({ notice, title, body, ctaLabel, secondaryCtaLabel, title
   const isLastPage = total <= 1 || currentPage === total - 1;
 
   const DefaultIcon = SEVERITY_ICONS[notice.severity] ?? Info;
-  const LucideIcon: React.ElementType = notice.icon
-    ? ((LucideIcons as Record<string, unknown>)[notice.icon] as React.ElementType) ?? DefaultIcon
+  // Named icons resolve through the lazy catalog (kept off the entry bundle);
+  // the severity icon renders as fallback for unknown names and while loading.
+  const LucideIcon: React.ElementType = notice.icon && hasCatalogIcon(notice.icon)
+    ? (props: React.ComponentProps<typeof DefaultIcon>) => (
+        <CatalogIcon name={notice.icon} fallback={DefaultIcon} {...props} />
+      )
     : DefaultIcon;
 
   // Real brand logo for each support button, detected from the link target.
@@ -226,17 +236,15 @@ function NoticeContent({ notice, title, body, ctaLabel, secondaryCtaLabel, title
           {notice.highlights && notice.highlights.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 mb-4">
               {notice.highlights.map((h, i) => {
-                const HIcon: React.ElementType | null = h.iconName
-                  ? ((LucideIcons as Record<string, unknown>)[h.iconName] as React.ElementType) ?? null
-                  : null;
+                const hasIcon = !!h.iconName && hasCatalogIcon(h.iconName);
                 return (
                   <span
                     key={i}
                     className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
-                    {HIcon
-                      ? <HIcon size={13} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
-                      : <span className="text-indigo-500 shrink-0">✓</span>
+                    {hasIcon
+                      ? <CatalogIcon name={h.iconName} fallback={CheckGlyph} size={13} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
+                      : <CheckGlyph />
                     }
                     {t(h.labelKey)}
                   </span>

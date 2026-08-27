@@ -16,7 +16,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
-import { render, screen } from '../../../tests/helpers/render';
+import { render, screen, waitFor } from '../../../tests/helpers/render';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '../../store/authStore';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -115,13 +115,14 @@ describe('BottomNav', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/trips/42?create=expense');
   });
 
-  it('FE-COMP-BOTTOMNAV-011: page plugin renders the icon its manifest declares', () => {
+  it('FE-COMP-BOTTOMNAV-011: page plugin renders the icon its manifest declares', async () => {
     seedStore(usePluginStore, {
       plugins: [{ id: 'trip-doctor', name: 'Trip Doctor', type: 'page', icon: 'Stethoscope' }],
     });
     const { container } = render(<BottomNav />);
     expect(screen.getByText('Trip Doctor')).toBeInTheDocument();
-    expect(container.querySelector('.lucide-stethoscope')).not.toBeNull();
+    // Manifest icons resolve through per-icon dynamic imports, so wait for the chunk.
+    await waitFor(() => expect(container.querySelector('.lucide-stethoscope')).not.toBeNull());
   });
 
   it('FE-COMP-BOTTOMNAV-012: page plugin with an unknown icon falls back to Blocks', () => {

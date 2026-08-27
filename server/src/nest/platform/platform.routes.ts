@@ -253,8 +253,38 @@ export function applyPlatformSpa(app: express.Application): void {
  * index.html), while the index.html catch-all is handled separately (legacy:
  * app.get catch-all; Nest: SpaFallbackFilter). No-op outside production.
  */
+// Extensions for which the client build emits precompressed .br/.gz siblings
+// (see client/scripts/precompress.mjs). Anything else falls through to
+// express.static and the runtime compression middleware.
+const PRECOMPRESSED_EXTENSIONS = new Set(['.js', '.mjs', '.css', '.html', '.svg', '.json', '.webmanifest', '.txt', '.xml', '.map']);
+
 export function applyPlatformStatic(app: express.Application): void {
   if (process.env.NODE_ENV !== 'production') return;
+  const publicRoot = path.resolve(PUBLIC_DIR);
+  // Serve build-time compressed siblings (brotli max quality / gzip -9) when
+  // the client accepts them: better ratios than runtime compression and no
+  // per-request CPU. Falls through when no sibling exists.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const ext = path.extname(req.path).toLowerCase();
+    if (!PRECOMPRESSED_EXTENSIONS.has(ext)) return next();
+    const resolved = path.resolve(path.join(publicRoot, decodeURIComponent(req.path)));
+    if (!resolved.startsWith(publicRoot + path.sep)) return next();
+    const accept = String(req.headers['accept-encoding'] || '');
+    for (const [encoding, suffix] of [['br', '.br'], ['gzip', '.gz']] as const) {
+      if (!new RegExp(`(^|[\\s,])${encoding}($|[\\s,;])`).test(accept)) continue;
+      const sibling = resolved + suffix;
+      if (!fs.existsSync(sibling)) continue;
+      res.setHeader('Content-Encoding', encoding);
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.type(ext);
+      if (ext === '.html') {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+      return res.sendFile(sibling);
+    }
+    next();
+  });
   app.use(
     express.static(PUBLIC_DIR, {
       setHeaders: (res, filePath) => {

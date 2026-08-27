@@ -23,9 +23,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=MuseoModerno:wght@400;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Boot shell: paints the brand mark before any script loads. React's first
+         render commit replaces it. Follows the pre-paint theme class set by
+         theme-boot.js so dark installs never flash white. -->
+    <style>
+      #boot-shell{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#f9fafb}
+      html.dark #boot-shell{background:#0f172a}
+      #boot-shell img{height:48px}
+      #boot-shell .boot-logo-light{display:none}
+      html.dark #boot-shell .boot-logo-dark{display:none}
+      html.dark #boot-shell .boot-logo-light{display:block}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-shell">
+        <img class="boot-logo-dark" src="/logo-dark.svg" alt="TREK" height="48" />
+        <img class="boot-logo-light" src="/logo-light.svg" alt="TREK" height="48" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

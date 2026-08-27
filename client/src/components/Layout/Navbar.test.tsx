@@ -306,13 +306,14 @@ describe('Navbar', () => {
     expect(screen.getByText('Administrator')).toBeInTheDocument();
   });
 
-  it('FE-COMP-NAVBAR-034: page plugin renders the icon its manifest declares', () => {
+  it('FE-COMP-NAVBAR-034: page plugin renders the icon its manifest declares', async () => {
     seedStore(usePluginStore, {
       plugins: [{ id: 'trip-doctor', name: 'Trip Doctor', type: 'page', icon: 'Stethoscope' }],
     });
     const { container } = render(<Navbar />);
     expect(screen.getByRole('link', { name: /trip doctor/i })).toBeInTheDocument();
-    expect(container.querySelector('.lucide-stethoscope')).not.toBeNull();
+    // Manifest icons resolve through per-icon dynamic imports, so wait for the chunk.
+    await waitFor(() => expect(container.querySelector('.lucide-stethoscope')).not.toBeNull());
   });
 
   it('FE-COMP-NAVBAR-035: page plugin with an unknown icon falls back to Blocks', () => {
