@@ -1,9 +1,28 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      // Inline the boot shell's logos as data URIs so the largest contentful
+      // paint needs no network fetch at all — the image ships inside the
+      // document and paints the moment layout runs.
+      name: 'trek:inline-boot-logos',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          for (const name of ['logo-dark', 'logo-light']) {
+            const svg = readFileSync(new URL(`./public/${name}.svg`, import.meta.url));
+            const uri = `data:image/svg+xml;base64,${svg.toString('base64')}`;
+            html = html.replace(`src="/${name}.svg"`, `src="${uri}"`);
+          }
+          return html;
+        },
+      },
+    },
     {
       // Move stylesheet links out of <head> to the end of <body>. The boot
       // shell (#boot-shell, inline-styled markup above these links) can then
