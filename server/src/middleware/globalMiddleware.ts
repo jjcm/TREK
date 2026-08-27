@@ -3,8 +3,39 @@ import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { logDebug, logWarn, logError } from '../services/auditLog';
 import { enforceGlobalMfaPolicy } from './mfaPolicy';
+
+/**
+ * CSP sha256 sources for the inline scripts the built client document carries
+ * (the pre-paint theme boot, inlined so first paint is not blocked on a
+ * subresource fetch). Computed once at startup from the shipped index.html so
+ * the policy stays 'self' + exact hashes — never 'unsafe-inline'. Returns []
+ * when no production document exists (dev, tests).
+ */
+function inlineScriptHashes(): string[] {
+  try {
+    // Anchor offset: src/middleware (or dist/middleware) sits two levels below
+    // the server root, where public/ lives — same convention as the other
+    // handlers that resolve uploads/ and public/ relative to __dirname.
+    const indexPath = path.join(__dirname, '../../public/index.html');
+    if (!fs.existsSync(indexPath)) return [];
+    const html = fs.readFileSync(indexPath, 'utf8');
+    const hashes: string[] = [];
+    const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      if (!m[1].trim()) continue;
+      hashes.push(`'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+    }
+    return hashes;
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The global request pipeline shared by the legacy Express app and the NestJS
@@ -114,7 +145,7 @@ export function applyGlobalMiddleware(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'wasm-unsafe-eval'", "'unsafe-eval'"],
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'", "'unsafe-eval'", ...inlineScriptHashes()],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://unpkg.com"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: [

@@ -6,6 +6,23 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     {
+      // Inline the pre-paint theme script. As an external classic script it is
+      // the last render-blocking subresource before the boot shell can paint;
+      // inlined, first paint needs only the document itself. The production
+      // CSP stays strict: the server hashes inline scripts found in
+      // index.html and allows them via sha256 sources (script-src stays
+      // 'self' + hashes, no 'unsafe-inline').
+      name: 'trek:inline-theme-boot',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const src = readFileSync(new URL('./public/theme-boot.js', import.meta.url), 'utf8');
+          return html.replace('<script src="/theme-boot.js"></script>', `<script>${src}</script>`);
+        },
+      },
+    },
+    {
       // Inline the boot shell's logos as data URIs so the largest contentful
       // paint needs no network fetch at all — the image ships inside the
       // document and paints the moment layout runs.
